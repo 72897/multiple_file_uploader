@@ -16,6 +16,12 @@ function formatSize(bytes) {
   return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
 }
 
+function formatTime(seconds) {
+  if (seconds < 60) return `${Math.max(1, Math.round(seconds))} s left`;
+  if (seconds < 3600) return `${Math.round(seconds / 60)} min left`;
+  return `${(seconds / 3600).toFixed(1)} h left`;
+}
+
 // Text always goes in as text, never as HTML: file names come from the user
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -79,7 +85,7 @@ class Upload {
     const percent = size ? (this.offset / size) * 100 : this.state === "done" ? 100 : 0;
     this.bar.style.width = `${percent}%`;
     const labels = { queued: "Waiting", uploading: "Uploading", paused: "Paused", done: "Completed", failed: "Failed" };
-    const speed = this.state === "uploading" && this.speed ? ` · ${formatSize(this.speed)}/s` : "";
+    const speed = this.state === "uploading" && this.speed ? ` · ${formatSize(this.speed)}/s · ${formatTime((size - this.offset) / this.speed)}` : "";
     this.status.textContent = `${labels[this.state]}${this.detail ? `: ${this.detail}` : ""} · ${formatSize(this.offset)} / ${formatSize(size)}${speed}`;
     this.node.dataset.state = this.state;
 
@@ -125,7 +131,8 @@ class Upload {
       body: chunk,
       signal: this.controller.signal,
     });
-    this.speed = (offset - this.offset) / ((performance.now() - started) / 1000);
+    const speed = (offset - this.offset) / ((performance.now() - started) / 1000);
+    this.speed = this.speed ? this.speed * 0.7 + speed * 0.3 : speed; // smooth, or the time left jumps around
     this.offset = offset;
   }
 
