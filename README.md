@@ -18,7 +18,7 @@ A large upload that breaks at 95 percent usually starts again from zero. On a we
 - Pause, resume, retry and cancel
 - Files are sent in parts, and an interrupted upload continues at the last saved byte
 - Drag and drop
-- List of stored files with download and delete
+- List of stored files with search, sorting, download and delete
 
 ## Built with
 

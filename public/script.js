@@ -197,9 +197,15 @@ function addFiles(files) {
   runQueue();
 }
 
+const ORDER = {
+  new: (a, b) => b.createdAt.localeCompare(a.createdAt),
+  name: (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }), // file2 before file10
+  size: (a, b) => b.size - a.size,
+};
+
 function renderStored() {
   const term = find(".search").value.trim().toLowerCase();
-  const visible = stored.filter((file) => file.name.toLowerCase().includes(term));
+  const visible = stored.filter((file) => file.name.toLowerCase().includes(term)).sort(ORDER[find(".sort").value]);
   const rows = visible.map((file) => {
     const row = element("li");
     const link = element("a", "", file.name);
@@ -249,6 +255,7 @@ picker.addEventListener("change", () => {
 });
 find(".file-browse-button").addEventListener("click", () => picker.click());
 find(".search").addEventListener("input", renderStored);
+find(".sort").addEventListener("change", renderStored);
 window.addEventListener("beforeunload", (event) => {
   if (uploads.some((upload) => upload.running)) event.preventDefault();
 });
