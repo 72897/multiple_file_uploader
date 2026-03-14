@@ -57,3 +57,14 @@ test("a chunk longer than the declared size is rejected and rolled back", async 
   assert.strictEqual((await chunk(id, 0, "12345")).status, 413);
   assert.deepStrictEqual(await (await fetch(`${base}/api/uploads/${id}`)).json(), { offset: 0 });
 });
+
+test("old unfinished uploads are removed, finished ones stay", async () => {
+  const { id: open } = await (await start({ name: "open", size: 5 })).json();
+  const { id: done } = await (await start({ name: "done", size: 2 })).json();
+  await chunk(done, 0, "ok");
+  assert.strictEqual(await server.cleanUp(), 0); // still fresh, can be resumed
+  assert.ok((await server.cleanUp(Date.now() + 25 * 60 * 60 * 1000)) >= 1);
+  assert.strictEqual((await fetch(`${base}/api/uploads/${open}`)).status, 404);
+  assert.strictEqual((await fetch(`${base}/api/files/${done}`)).status, 200);
+  await fetch(`${base}/api/files/${done}`, { method: "DELETE" });
+});

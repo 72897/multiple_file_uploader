@@ -16,6 +16,7 @@ A large upload that breaks at 95 percent usually starts again from zero. On a we
 
 - Several uploads at the same time, each with its own progress, speed and time left
 - Pause, resume, retry and cancel
+- Unfinished uploads can be resumed for a day and are then removed
 - Files are sent in parts, and an interrupted upload continues at the last saved byte
 - Drag and drop
 - List of stored files with search, sorting, download and delete

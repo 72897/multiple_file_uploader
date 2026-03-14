@@ -25,7 +25,7 @@ class HttpError extends Error {
   }
 }
 
-function createServer({ dir = path.join(__dirname, "uploads"), maxFileSize = 200 * 1024 * 1024, maxChunk = 8 * 1024 * 1024 } = {}) {
+function createServer({ dir = path.join(__dirname, "uploads"), maxFileSize = 200 * 1024 * 1024, maxChunk = 8 * 1024 * 1024, maxAge = 24 * 60 * 60 * 1000 } = {}) {
   fs.mkdirSync(dir, { recursive: true });
   const busy = new Set(); // uploads with a chunk being written right now
   const metaPath = (id) => path.join(dir, `${id}.json`);
@@ -56,6 +56,24 @@ function createServer({ dir = path.join(__dirname, "uploads"), maxFileSize = 200
     } catch {
       throw new HttpError(404, "Not found");
     }
+  }
+
+  // Uploads can be resumed for a while. After that the partial data only wastes space.
+  async function cleanUp(now = Date.now()) {
+    let removed = 0;
+    for (const name of (await fsp.readdir(dir)).filter((item) => item.endsWith(".json"))) {
+      const id = name.slice(0, -5);
+      try {
+        const meta = await load(id);
+        const { size, mtimeMs } = await fsp.stat(dataPath(id));
+        if (size === meta.size || busy.has(id) || now - mtimeMs < maxAge) continue;
+        await remove(id);
+        removed++;
+      } catch {
+        // deleted by somebody else in the meantime
+      }
+    }
+    return removed;
   }
 
   const sizeOnDisk = async (id) => (await fsp.stat(dataPath(id))).size;
@@ -143,7 +161,7 @@ function createServer({ dir = path.join(__dirname, "uploads"), maxFileSize = 200
     res.end(body);
   }
 
-  return http.createServer(async (req, res) => {
+  const server = http.createServer(async (req, res) => {
     try {
       const { pathname } = new URL(req.url, "http://localhost");
       const [, api, kind, id] = pathname.split("/");
@@ -171,6 +189,8 @@ function createServer({ dir = path.join(__dirname, "uploads"), maxFileSize = 200
       send(res, error.status || 500, { error: error.status ? error.message : "Something went wrong" });
     }
   });
+  server.cleanUp = cleanUp;
+  return server;
 }
 
 module.exports = { createServer };
@@ -178,5 +198,9 @@ module.exports = { createServer };
 if (require.main === module) {
   const port = Number(process.env.PORT) || 3000;
   const host = process.env.HOST || "127.0.0.1"; // there is no login, so stay local by default
-  createServer().listen(port, host, () => console.log(`File uploader running at http://${host}:${port}`));
+  const server = createServer();
+  server.listen(port, host, () => console.log(`File uploader running at http://${host}:${port}`));
+  const tidy = () => server.cleanUp().then((count) => count && console.log(`Removed ${count} unfinished uploads`), console.error);
+  tidy();
+  setInterval(tidy, 60 * 60 * 1000).unref();
 }
