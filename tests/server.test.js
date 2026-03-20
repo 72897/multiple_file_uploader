@@ -68,3 +68,19 @@ test("old unfinished uploads are removed, finished ones stay", async () => {
   assert.strictEqual((await fetch(`${base}/api/files/${done}`)).status, 200);
   await fetch(`${base}/api/files/${done}`, { method: "DELETE" });
 });
+
+test("parts of a file can be downloaded", async () => {
+  const { id } = await (await start({ name: "digits", size: 10 })).json();
+  await chunk(id, 0, "0123456789");
+  const part = async (range) => {
+    const response = await fetch(`${base}/api/files/${id}`, { headers: { Range: range } });
+    return [response.status, response.headers.get("content-range"), await response.text()];
+  };
+  assert.deepStrictEqual(await part("bytes=2-4"), [206, "bytes 2-4/10", "234"]);
+  assert.deepStrictEqual(await part("bytes=7-"), [206, "bytes 7-9/10", "789"]);
+  assert.deepStrictEqual(await part("bytes=-2"), [206, "bytes 8-9/10", "89"]);
+  assert.deepStrictEqual(await part("bytes=5-99"), [206, "bytes 5-9/10", "56789"]);
+  assert.deepStrictEqual(await part("bytes=10-"), [416, "bytes */10", ""]);
+  assert.deepStrictEqual(await part("lines=1-2"), [200, null, "0123456789"]);
+  await fetch(`${base}/api/files/${id}`, { method: "DELETE" });
+});

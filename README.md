@@ -19,6 +19,7 @@ A large upload that breaks at 95 percent usually starts again from zero. On a we
 - Unfinished uploads can be resumed for a day and are then removed
 - Files are sent in parts, and an interrupted upload continues at the last saved byte
 - Drag and drop
+- Interrupted downloads can continue, because the server sends parts of a file
 - List of stored files with search, sorting, download and delete
 
 ## Built with

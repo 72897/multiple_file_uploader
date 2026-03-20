@@ -138,17 +138,34 @@ function createServer({ dir = path.join(__dirname, "uploads"), maxFileSize = 200
     send(res, 200, files.filter(Boolean).sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
   }
 
-  async function download(id, res) {
+  // "bytes=0-99", "bytes=100-" or "bytes=-50". Anything else is ignored, as the standard allows.
+  function parseRange(header, size) {
+    const match = /^bytes=(\d*)-(\d*)$/.exec(header || "");
+    if (!match || (!match[1] && !match[2])) return null;
+    const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
+    const end = match[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+    if (match[1] && match[2] && Number(match[2]) < start) return null;
+    return start > end ? { impossible: true } : { start, end };
+  }
+
+  async function download(id, req, res) {
     const meta = await load(id);
     if ((await sizeOnDisk(id)) !== meta.size) throw new HttpError(404, "Upload is not finished");
+    const range = parseRange(req.headers.range, meta.size);
+    if (range?.impossible) {
+      res.writeHead(416, { "Content-Range": `bytes */${meta.size}` });
+      return res.end();
+    }
     // Always an attachment, so an uploaded HTML file cannot run on this origin
-    res.writeHead(200, {
+    res.writeHead(range ? 206 : 200, {
       "Content-Type": "application/octet-stream",
-      "Content-Length": meta.size,
+      "Content-Length": range ? range.end - range.start + 1 : meta.size,
+      "Accept-Ranges": "bytes",
+      ...(range && { "Content-Range": `bytes ${range.start}-${range.end}/${meta.size}` }),
       "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(meta.name)}`,
       "X-Content-Type-Options": "nosniff",
     });
-    await pipeline(fs.createReadStream(dataPath(id)), res);
+    await pipeline(fs.createReadStream(dataPath(id), range ?? {}), res);
   }
 
   async function staticFile(pathname, res) {
@@ -177,7 +194,7 @@ function createServer({ dir = path.join(__dirname, "uploads"), maxFileSize = 200
         return send(res, 200, { offset: await sizeOnDisk(id) });
       }
       if (route === "GET files") return await list(res);
-      if (route === "GET files/:id") return await download(id, res);
+      if (route === "GET files/:id") return await download(id, req, res);
       if (route === "DELETE uploads/:id" || route === "DELETE files/:id") {
         await remove(id);
         return send(res, 200, { deleted: true });
