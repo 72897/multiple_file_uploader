@@ -6,6 +6,7 @@
 //   DELETE /api/uploads/:id        cancel
 //   GET    /api/files              list finished files
 //   GET    /api/files/:id          download
+//   PATCH  /api/files/:id          { name }  rename
 //   DELETE /api/files/:id          delete
 const http = require("node:http");
 const fs = require("node:fs");
@@ -94,6 +95,15 @@ function createServer({ dir = path.join(__dirname, "uploads"), maxFileSize = 200
     await fsp.writeFile(dataPath(id), "");
     await fsp.writeFile(metaPath(id), JSON.stringify(meta));
     send(res, 201, { id, offset: 0 });
+  }
+
+  async function rename(id, req, res) {
+    const { name } = await readJson(req);
+    if (typeof name !== "string" || !name.trim()) throw new HttpError(400, "File name is required");
+    const meta = await load(id);
+    meta.name = path.basename(name.trim().replace(/\\/g, "/")).slice(0, 200);
+    await fsp.writeFile(metaPath(id), JSON.stringify(meta));
+    send(res, 200, meta);
   }
 
   async function append(id, req, res) {
@@ -194,6 +204,7 @@ function createServer({ dir = path.join(__dirname, "uploads"), maxFileSize = 200
         return send(res, 200, { offset: await sizeOnDisk(id) });
       }
       if (route === "GET files") return await list(res);
+      if (route === "PATCH files/:id") return await rename(id, req, res);
       if (route === "GET files/:id") return await download(id, req, res);
       if (route === "DELETE uploads/:id" || route === "DELETE files/:id") {
         await remove(id);

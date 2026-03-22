@@ -84,3 +84,15 @@ test("parts of a file can be downloaded", async () => {
   assert.deepStrictEqual(await part("lines=1-2"), [200, null, "0123456789"]);
   await fetch(`${base}/api/files/${id}`, { method: "DELETE" });
 });
+
+test("a file can be renamed, but not moved to another folder", async () => {
+  const { id } = await (await start({ name: "old.txt", size: 1 })).json();
+  await chunk(id, 0, "x");
+  const rename = (name) => fetch(`${base}/api/files/${id}`, { method: "PATCH", body: JSON.stringify({ name }) });
+  assert.strictEqual((await (await rename("../../new.txt")).json()).name, "new.txt");
+  assert.strictEqual((await rename("  ")).status, 400);
+  const response = await fetch(`${base}/api/files/${id}`);
+  assert.match(response.headers.get("content-disposition"), /new\.txt/);
+  assert.strictEqual(await response.text(), "x");
+  await fetch(`${base}/api/files/${id}`, { method: "DELETE" });
+});

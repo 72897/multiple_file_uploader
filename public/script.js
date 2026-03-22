@@ -213,6 +213,12 @@ function renderStored() {
     row.append(
       link,
       element("small", "", formatSize(file.size)),
+      button("Rename", async () => {
+        const name = prompt("New name", file.name)?.trim();
+        if (!name || name === file.name) return;
+        await api(`files/${file.id}`, { method: "PATCH", body: JSON.stringify({ name }) }).catch((error) => alert(error.message));
+        loadStored();
+      }),
       button("Delete", async () => {
         if (!confirm(`Delete ${file.name}?`)) return;
         await api(`files/${file.id}`, { method: "DELETE" }).catch((error) => alert(error.message));
