@@ -213,6 +213,10 @@ function renderStored() {
     row.append(
       link,
       element("small", "", formatSize(file.size)),
+      button("SHA-256", async () => {
+        const { sha256 } = await api(`checksums/${file.id}`).catch((error) => ({ sha256: error.message }));
+        prompt(`SHA-256 of ${file.name}`, sha256); // a prompt lets people copy the text
+      }),
       button("Rename", async () => {
         const name = prompt("New name", file.name)?.trim();
         if (!name || name === file.name) return;

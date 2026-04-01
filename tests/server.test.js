@@ -96,3 +96,12 @@ test("a file can be renamed, but not moved to another folder", async () => {
   assert.strictEqual(await response.text(), "x");
   await fetch(`${base}/api/files/${id}`, { method: "DELETE" });
 });
+
+test("the checksum matches the content", async () => {
+  const { id } = await (await start({ name: "abc", size: 3 })).json();
+  assert.strictEqual((await fetch(`${base}/api/checksums/${id}`)).status, 404); // not finished yet
+  await chunk(id, 0, "abc");
+  const { sha256 } = await (await fetch(`${base}/api/checksums/${id}`)).json();
+  assert.strictEqual(sha256, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+  await fetch(`${base}/api/files/${id}`, { method: "DELETE" });
+});

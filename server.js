@@ -6,13 +6,14 @@
 //   DELETE /api/uploads/:id        cancel
 //   GET    /api/files              list finished files
 //   GET    /api/files/:id          download
+//   GET    /api/checksums/:id      { sha256 }
 //   PATCH  /api/files/:id          { name }  rename
 //   DELETE /api/files/:id          delete
 const http = require("node:http");
 const fs = require("node:fs");
 const fsp = require("node:fs/promises");
 const path = require("node:path");
-const { randomUUID } = require("node:crypto");
+const { createHash, randomUUID } = require("node:crypto");
 const { pipeline } = require("node:stream/promises");
 
 const ID = /^[0-9a-f-]{36}$/;
@@ -178,6 +179,14 @@ function createServer({ dir = path.join(__dirname, "uploads"), maxFileSize = 200
     await pipeline(fs.createReadStream(dataPath(id), range ?? {}), res);
   }
 
+  async function checksum(id, res) {
+    const meta = await load(id);
+    if ((await sizeOnDisk(id)) !== meta.size) throw new HttpError(404, "Upload is not finished");
+    const hash = createHash("sha256");
+    await pipeline(fs.createReadStream(dataPath(id)), hash);
+    send(res, 200, { sha256: hash.digest("hex") });
+  }
+
   async function staticFile(pathname, res) {
     const file = path.join(PUBLIC, pathname === "/" ? "index.html" : path.normalize(pathname));
     if (!file.startsWith(PUBLIC + path.sep)) throw new HttpError(404, "Not found");
@@ -204,6 +213,7 @@ function createServer({ dir = path.join(__dirname, "uploads"), maxFileSize = 200
         return send(res, 200, { offset: await sizeOnDisk(id) });
       }
       if (route === "GET files") return await list(res);
+      if (route === "GET checksums/:id") return await checksum(id, res);
       if (route === "PATCH files/:id") return await rename(id, req, res);
       if (route === "GET files/:id") return await download(id, req, res);
       if (route === "DELETE uploads/:id" || route === "DELETE files/:id") {
