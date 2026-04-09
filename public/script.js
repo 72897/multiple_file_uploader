@@ -13,7 +13,8 @@ let stored = [];
 function formatSize(bytes) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+  if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+  return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
 }
 
 function formatTime(seconds) {
@@ -231,6 +232,8 @@ function renderStored() {
     );
     return row;
   });
+  const total = stored.reduce((sum, file) => sum + file.size, 0);
+  find(".stored h2").textContent = stored.length ? `Uploaded files (${stored.length}, ${formatSize(total)})` : "Uploaded files";
   find(".stored-list").replaceChildren(...rows);
   if (!rows.length) find(".stored-list").textContent = stored.length ? "No files match." : "Nothing uploaded yet.";
 }
