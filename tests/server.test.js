@@ -1,0 +1,59 @@
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { createServer } = require("../server");
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "uploader-"));
+const server = createServer({ dir, maxFileSize: 1000, maxChunk: 100 });
+let base;
+
+test.before(() => new Promise((resolve) => server.listen(0, "127.0.0.1", () => {
+  base = `http://127.0.0.1:${server.address().port}`;
+  resolve();
+})));
+test.after(() => {
+  server.close();
+  server.closeAllConnections();
+  fs.rmSync(dir, { recursive: true });
+});
+
+const start = (body) => fetch(`${base}/api/uploads`, { method: "POST", body: JSON.stringify(body) });
+const chunk = (id, offset, body) => fetch(`${base}/api/uploads/${id}`, { method: "PATCH", headers: { "Upload-Offset": offset }, body });
+
+test("uploads in chunks, resumes, lists, downloads and deletes", async () => {
+  const { id } = await (await start({ name: "../../notes é.txt", size: 10, type: "text/plain" })).json();
+  assert.deepStrictEqual(await (await chunk(id, 0, "hello")).json(), { offset: 5, done: false });
+  assert.strictEqual((await fetch(`${base}/api/files/${id}`)).status, 404); // not finished yet
+  assert.deepStrictEqual(await (await fetch(`${base}/api/uploads/${id}`)).json(), { offset: 5 });
+
+  const wrong = await chunk(id, 0, "again");
+  assert.strictEqual(wrong.status, 409);
+  assert.strictEqual((await wrong.json()).offset, 5);
+
+  assert.deepStrictEqual(await (await chunk(id, 5, "world")).json(), { offset: 10, done: true });
+  const [file] = await (await fetch(`${base}/api/files`)).json();
+  assert.strictEqual(file.name, "notes é.txt"); // folder part removed
+  const download = await fetch(`${base}/api/files/${id}`);
+  assert.match(download.headers.get("content-disposition"), /^attachment/);
+  assert.strictEqual(await download.text(), "helloworld");
+
+  assert.strictEqual((await fetch(`${base}/api/files/${id}`, { method: "DELETE" })).status, 200);
+  assert.deepStrictEqual(await (await fetch(`${base}/api/files`)).json(), []);
+  assert.deepStrictEqual(fs.readdirSync(dir), []);
+});
+
+test("refuses bad requests", async () => {
+  assert.strictEqual((await start({ name: "big", size: 1001 })).status, 413);
+  assert.strictEqual((await start({ size: 5 })).status, 400);
+  assert.strictEqual((await start({ name: "x", size: -1 })).status, 400);
+  assert.strictEqual((await fetch(`${base}/api/files/..%2f..%2fserver.js`)).status, 404);
+  assert.strictEqual((await fetch(`${base}/..%2fserver.js`)).status, 404);
+});
+
+test("a chunk longer than the declared size is rejected and rolled back", async () => {
+  const { id } = await (await start({ name: "x", size: 3 })).json();
+  assert.strictEqual((await chunk(id, 0, "12345")).status, 413);
+  assert.deepStrictEqual(await (await fetch(`${base}/api/uploads/${id}`)).json(), { offset: 0 });
+});
