@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<!-- Original layout based on a tutorial by CodingNepal - www.codingnepalweb.com -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>File Uploader</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="script.js" defer></script>
+  </head>
+  <body>
+    <main class="file-uploader">
+      <div class="uploader-header">
+        <h1 class="uploader-title">File Uploader</h1>
+        <p class="file-completed-status" role="status"></p>
+      </div>
+      <div class="file-upload-box">
+        <p class="box-title">
+          <span class="file-instruction">Drag files here or</span>
+          <button type="button" class="file-browse-button">browse</button>
+          <small>Up to 200 MB each. Uploads can be paused and resumed.</small>
+        </p>
+        <input class="file-browse-input" type="file" multiple hidden />
+      </div>
+      <ul class="file-list" aria-label="Uploads"></ul>
+      <section class="stored">
+        <h2>Uploaded files</h2>
+        <input type="search" class="search" placeholder="Search files" aria-label="Search files" />
+        <ul class="stored-list"></ul>
+      </section>
+    </main>
+  </body>
+</html>
