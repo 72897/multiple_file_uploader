@@ -7,6 +7,13 @@ const fileCompletedStatus = document.querySelector(".file-completed-status");
 let totalFiles = 0;
 let completedFiles = 0;
 
+// File names come from the user, so escape them before building HTML
+const escapeHTML = (value) => {
+  const div = document.createElement("div");
+  div.textContent = value;
+  return div.innerHTML;
+};
+
 // Function to create HTML for each file item
 const createFileItemHTML = (file, uniqueIdentifier) => {
   // Extracting file name, size, and extension
@@ -19,11 +26,11 @@ const createFileItemHTML = (file, uniqueIdentifier) => {
 
   // Generating HTML for file item
   return `<li class="file-item" id="file-item-${uniqueIdentifier}">
-                <div class="file-extension">${extension}</div>
+                <div class="file-extension">${escapeHTML(extension)}</div>
                 <div class="file-content-wrapper">
                 <div class="file-content">
                     <div class="file-details">
-                    <h5 class="file-name">${name}</h5>
+                    <h5 class="file-name">${escapeHTML(name)}</h5>
                     <div class="file-info">
                         <small class="file-size">0 MB / ${formattedFileSize}</small>
                         <small class="file-divider">•</small>
@@ -68,7 +75,7 @@ const handleFileUploading = (file, uniqueIdentifier) => {
             2
           )} KB`;
 
-    const progress = Math.round((e.loaded / e.total) * 100);
+    const progress = e.total ? Math.round((e.loaded / e.total) * 100) : 100;
     fileProgress.style.width = `${progress}%`;
     fileSize.innerText = formattedFileSize;
   });
@@ -86,7 +93,7 @@ const handleSelectedFiles = ([...files]) => {
   totalFiles += files.length;
 
   files.forEach((file, index) => {
-    const uniqueIdentifier = Date.now() + index;
+    const uniqueIdentifier = `${Date.now()}-${index}-${Math.random().toString(36).slice(2)}`;
     const fileItemHTML = createFileItemHTML(file, uniqueIdentifier);
     // Inserting each file item into file list
     fileList.insertAdjacentHTML("afterbegin", fileItemHTML);
@@ -106,23 +113,31 @@ const handleSelectedFiles = ([...files]) => {
 
     xhr.addEventListener("readystatechange", () => {
       // Handling completion of file upload
-      if (xhr.readyState === XMLHttpRequest.DONE && xhr.status === 200) {
+      if (xhr.readyState !== XMLHttpRequest.DONE || xhr.status === 0) return;
+      if (xhr.status >= 200 && xhr.status < 300) {
         completedFiles++;
         cancelFileUploadButton.remove();
         updateFileStatus("Completed", "#00B125");
         fileCompletedStatus.innerText = `${completedFiles} / ${totalFiles} files completed`;
+      } else {
+        // The server answered, but rejected the upload
+        cancelFileUploadButton.remove();
+        updateFileStatus("Error", "#E3413F");
       }
     });
 
     // Handling cancellation of file upload
     cancelFileUploadButton.addEventListener("click", () => {
       xhr.abort(); // Cancel file upload
+      totalFiles--;
+      fileCompletedStatus.innerText = `${completedFiles} / ${totalFiles} files completed`;
       updateFileStatus("Cancelled", "#E3413F");
       cancelFileUploadButton.remove();
     });
 
     // Show Alert if there is any error occured during file uploading
     xhr.addEventListener("error", () => {
+      cancelFileUploadButton.remove();
       updateFileStatus("Error", "#E3413F");
       alert("An error occurred during the file upload!");
     });
@@ -156,7 +171,8 @@ fileUploadBox.addEventListener("dragleave", (e) => {
     "Drag files here or";
 });
 
-fileBrowseInput.addEventListener("change", (e) =>
-  handleSelectedFiles(e.target.files)
-);
+fileBrowseInput.addEventListener("change", (e) => {
+  handleSelectedFiles(e.target.files);
+  e.target.value = ""; // Allow the same file to be selected again
+});
 fileBrowseButton.addEventListener("click", () => fileBrowseInput.click());
