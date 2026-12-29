@@ -28,15 +28,25 @@ A large upload that breaks at 95 percent usually starts again from zero. On a we
 - Node.js server with no dependencies
 - HTML, CSS and JavaScript
 
-## Run it locally
+## How to run it
 
-```bash
-git clone https://github.com/72897/multiple_file_uploader.git
-cd multiple_file_uploader
-npm start
-```
+1. Install [Node.js](https://nodejs.org) 22 or newer.
 
-Open http://127.0.0.1:3000. Tests: `npm test`
+2. On this page, click the green **Code** button, then **Download ZIP**. Extract the ZIP file.
+
+3. Open the extracted folder. On Windows, click the address bar, type `cmd` and press Enter. A black window opens in this folder.
+
+4. Start the app. There is nothing to install.
+
+   ```bash
+   npm start
+   ```
+
+5. Open http://127.0.0.1:3000 in your browser.
+
+To stop the app, press Ctrl + C in the black window.
+
+Tests: `npm test`
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
